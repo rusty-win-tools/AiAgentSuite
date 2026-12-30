@@ -51,6 +51,16 @@ For inference, start a trusted installation of Ollama separately with a local GG
 - Up to 64 profiles, 40 workflows and 12 steps per run. Limits: 4,000 characters per role, 8,000 per prompt, 32,000 for the prompt plus routed results. Each step requests up to 1,536 output tokens and waits up to five minutes for a complete reply. Stop disconnects the request; Ollama may take longer to stop computing.
 - If there are no models, check the service, local installation and model format, then check again. For incomplete replies, shorten the task or choose a different chat model. Actual context capacity, speed and accuracy depend on the model. Verify generated text before using it.
 
+## Worksets and offline guide
+
+Open **Worksets** from the sidebar or press **Ctrl+Alt+J**. Search page names,
+saved worksets and the built-in guide. Press Enter to open the first matching page.
+Choose **Build**, add pages in the order you use them, rearrange the steps and
+save a named workset. Reopen it under **Saved** and choose a step to go there.
+Press **Ctrl+Alt+J** again to pick up at the next step. A step changes the view;
+it never automatically runs a command. Up to 24 worksets are stored locally in
+`worksets.txt` alongside appearance settings.
+
 ## Build
 
 Use stable Rust with the MSVC toolchain, Visual Studio C++ build tools and Windows SDK including the resource compiler. Install the Rust target and MSVC libraries for the architecture you need. In PowerShell at the project root:
