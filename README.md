@@ -53,10 +53,17 @@ For inference, start a trusted installation of Ollama separately with a local GG
 ## Data, limits and recovery
 
 - Setup is unencrypted JSON in `%LOCALAPPDATA%\Rusty\AiAgentSuite.WinUI\library.json`. Appearance is stored alongside it. Avoid putting secrets into role instructions. If loading fails, the file is protected against replacement. Back it up and move it aside to save a new library, or repair the file and restart.
-- Nothing connects at startup. Model checks use only `GET /api/tags` at `127.0.0.1:11434`. Before each approved `POST /api/chat`, the app rechecks the installed model's name, size and digest. Remote/cloud aliases and entries without sufficient local GGUF metadata are hidden. There is no proxy, redirect, download, shell, tool execution or cloud fallback.
+- No model connection starts at launch. Model checks use only `GET /api/tags` at `127.0.0.1:11434`. Before each approved `POST /api/chat`, the app rechecks the installed model's name, size and digest. Remote/cloud aliases and entries without sufficient local GGUF metadata are hidden. Model requests have no proxy, redirect, download, shell, tool execution or cloud fallback.
 - Each chat sends the selected model name, text instructions, prompt and routed results. The app keeps prompts and results in memory unless you copy or export them. Ollama, clipboard history and your chosen destination have their own privacy settings. The app relies on the local service to report its models honestly.
 - Up to 64 profiles, 40 workflows and 12 steps per run. Limits: 4,000 characters per role, 8,000 per prompt, 32,000 for the prompt plus routed results. Each step requests up to 1,536 output tokens and waits up to five minutes for a complete reply. Stop disconnects the request; Ollama may take longer to stop computing.
 - If there are no models, check the service, local installation and model format, then check again. For incomplete replies, shorten the task or choose a different chat model. Actual context capacity, speed and accuracy depend on the model. Verify generated text before using it.
+
+## App updates
+
+**App updates > Check for updates** compares this copy with the latest stable release on GitHub.
+Turn on **Check automatically** for daily checks while the app is open and an in-app notice for each new version.
+Checks are optional and off by default. They request only this app's public release address, never upload
+your files or install anything. Check preferences and results are saved locally.
 
 ## Worksets and offline guide
 
