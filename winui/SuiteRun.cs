@@ -23,7 +23,7 @@ public sealed partial class MainWindow
         var message = Note("");
         var results = Click("View results", () => GoTo(3));
         var stop = ActionButton("Stop · Esc", StopAsync);
-        var banner = Row(new ProgressRing { IsActive = true, Width = 20, Height = 20 }, message, Bar(results, stop));
+        var banner = Row(new ProgressRing { IsActive = true, Width = 20, Height = 20 }, message, RustyUi.Toolbar(results, stop));
         banner.Margin = new(0, 0, 0, 12);
         banner.Visibility = Visibility.Collapsed;
         activity.Add((banner, message, results, stop));
@@ -92,8 +92,8 @@ public sealed partial class MainWindow
         {
             number++;
             string route = (review && number <= done ? "Already complete  ·  " : "") + step.GetProperty("input");
-            var card = Stack(Label($"{number}. {step.GetProperty("role")}"),
-                Note($"{route}  ·  {step.GetProperty("model")}"), Prose(step.GetProperty("instructions").GetString() ?? ""));
+            var card = Stack(Tight(SuiteLabel($"{number}. {step.GetProperty("role")}"),
+                Note($"{route}  ·  {step.GetProperty("model")}")), Prose(step.GetProperty("instructions").GetString() ?? ""));
             if (review && number <= done)
                 card.Children.Add(new Expander
                 {
@@ -101,7 +101,7 @@ public sealed partial class MainWindow
                     Content = Prose(plan.GetProperty("retained")[number - 1].ToString()),
                     HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch
                 });
-            details.Children.Add(Card(card));
+            details.Children.Add(RustyUi.Inset(card));
         }
         return details;
     }
@@ -113,7 +113,8 @@ public sealed partial class MainWindow
         content.MaxHeight = Math.Max(210, Root.ActualHeight - 280);
         var dialog = new ContentDialog
         {
-            XamlRoot = Root.XamlRoot, Title = $"Review · {plan.GetProperty("name")}", Content = content,
+            XamlRoot = Root.XamlRoot, RequestedTheme = Root.RequestedTheme,
+            Title = $"Review · {plan.GetProperty("name")}", Content = content,
             PrimaryButtonText = plan.GetProperty("done").GetInt32() == 0 ? "Approve & run" : "Approve retry",
             CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Close
         };
@@ -194,20 +195,21 @@ public sealed partial class MainWindow
     private UIElement Results()
     {
         if (approved.ValueKind == JsonValueKind.Undefined)
-            return Scroll(Card(Stack(Heading("No results yet"), Note("Review and approve a workflow to see each answer here."),
-                Click("Open Workbench", () => GoTo(0)))));
+            return Scroll(Stack(RustyUi.Empty("\uE9D9", "No results yet", "Review and approve a workflow to see each answer here."),
+                Click("Open Workbench", () => GoTo(0))));
         var steps = approved.GetProperty("steps");
         progressLabel = Note(progressText);
+        progressLabel.Visibility = ShowIf(!running);
         var meter = new ProgressBar { Maximum = steps.GetArrayLength(), Value = outputs.Count };
         AutomationProperties.SetName(meter, "Completed steps");
-        var info = Stack(Label(approved.GetProperty("name").ToString()), progressLabel, meter);
+        var info = Tight(SuiteLabel(approved.GetProperty("name").ToString()), progressLabel, meter);
         if (runError != null) info.Children.Add(Note($"Step {outputs.Count + 1}: {runError}"));
         else if (outputs.Count < steps.GetArrayLength())
         {
             var next = steps[outputs.Count];
             info.Children.Add(Note($"Waiting for {next.GetProperty("role")}  ·  {next.GetProperty("model")}"));
         }
-        var actions = Bar();
+        var actions = RustyUi.Toolbar();
         if (!running)
         {
             actions.Children.Add(ActionButton(outputs.Count == steps.GetArrayLength() ? "Review rerun" : "Review retry",
@@ -216,29 +218,42 @@ public sealed partial class MainWindow
         }
         if (outputs.Count > 0)
             actions.Children.Add(ActionButton(outputs.Count == steps.GetArrayLength() ? "Export transcript…" : "Export partial transcript…", ExportAsync));
-        if (actions.Children.Count > 0) info.Children.Add(actions);
-        var content = Stack(Card(info), new Expander
+        var summary = Card(actions.Children.Count == 0 ? info : RustyUi.Pair(info, actions, 780, .85));
+        var content = Stack(summary);
+        var details = new Expander
         {
             Header = "Approved prompt & sequence", Content = PlanDetails(approved, false),
             HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch
-        });
+        };
         if (outputs.Count == 0)
         {
-            content.Children.Add(Note("No completed steps yet. Text stays in memory unless copied or exported."));
+            content.Children.Add(RustyUi.Empty("\uE9D9", "No completed steps yet",
+                running ? "Answers appear here as each step finishes." : "Review a retry or edit the workflow on Workbench."));
+            content.Children.Add(details);
             return Scroll(content);
         }
-        var list = new ListView { MaxHeight = 420, SelectionMode = ListViewSelectionMode.Single };
+        var list = new ListView
+        {
+            MaxHeight = 420, SelectionMode = ListViewSelectionMode.Single, ItemContainerStyle = StyleFor("ResultItem")
+        };
         AutomationProperties.SetName(list, "Completed steps");
-        for (int i = 0; i < outputs.Count; i++) list.Items.Add(Note($"{i + 1}. {steps[i].GetProperty("role")}"));
+        for (int i = 0; i < outputs.Count; i++) list.Items.Add(new TextBlock
+        {
+            Text = $"{i + 1}. {steps[i].GetProperty("role")}", TextWrapping = TextWrapping.Wrap
+        });
         list.SelectedIndex = outputIndex;
         list.Loaded += (_, _) => list.ScrollIntoView(list.SelectedItem);
-        var selected = Label("");
+        var title = SuiteLabel("");
+        var selected = Note("");
         var text = Prose("");
+        var answer = Scroll(text);
         void Select(int index)
         {
             outputIndex = index;
+            title.Text = $"{index + 1}. {steps[index].GetProperty("role")}";
             selected.Text = $"{steps[index].GetProperty("model")}  ·  {steps[index].GetProperty("input")}";
             text.Text = outputs[index];
+            if (answer.IsLoaded) answer.ChangeView(null, 0, null, true);
         }
         list.SelectionChanged += (_, _) => { if (list.SelectedIndex >= 0) Select(list.SelectedIndex); };
         Select(outputIndex);
@@ -249,8 +264,23 @@ public sealed partial class MainWindow
             Clipboard.SetContent(data);
             Notify("Output copied to the clipboard.");
         });
-        content.Children.Add(Split(Card(list), Card(Stack(Row(copy, selected, new Grid()), text)), 220));
-        return Scroll(content);
+        var rail = Card(list);
+        rail.VerticalAlignment = VerticalAlignment.Top;
+        var result = Card(Stack(Row(new Grid(), Tight(title, selected), copy), answer));
+        const double breakpoint = 620;
+        var pair = RustyUi.Pair(rail, result, breakpoint, .37);
+        content.Children.Add(pair);
+        content.Children.Add(details);
+        var page = Scroll(content);
+        void Fit()
+        {
+            bool stacked = pair.ActualWidth < breakpoint;
+            list.MaxHeight = stacked ? 144 : Math.Max(180, page.ActualHeight - summary.ActualHeight - 110);
+            answer.MaxHeight = stacked ? double.PositiveInfinity : Math.Max(190, list.MaxHeight - 68);
+        }
+        page.SizeChanged += (_, _) => Fit();
+        summary.SizeChanged += (_, _) => Fit();
+        return page;
     }
 
     partial void OnPreviewClosed() => runTimer.Stop();
